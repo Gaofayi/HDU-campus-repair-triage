@@ -106,8 +106,7 @@ def insert_order(order_data):
         order_data["upgrade_reason"] or "",
         order_data["upgrade_reply"] or "",
         order_data["raw_report"],
-        order_data["status"],
-        0
+        order_data["status"]
     ))
     conn.commit()
     conn.close()

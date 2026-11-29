@@ -15,7 +15,7 @@ def get_conn():
     return conn
 
 def init_db():
-    """初始化数据库表结构，首次启动自动执行"""
+    """初始化数据库表结构，首次启动自动执行，兼容旧表自动补字段"""
     os.makedirs(DATA_DIR, exist_ok=True)
     conn = get_conn()
     cursor = conn.cursor()
@@ -45,6 +45,18 @@ def init_db():
         is_demo INTEGER DEFAULT 0
     )
     ''')
+    # 自动兼容旧表：检查缺失字段并补上
+    existing_cols = [row[1] for row in cursor.execute("PRAGMA table_info(work_orders)").fetchall()]
+    required_cols = [
+        "work_order_id", "create_time", "building", "room", "fault_type",
+        "ai_urgency", "final_urgency", "post_upgrade", "appointment_date",
+        "appointment_slot", "appointment_note", "worker_name", "worker_phone",
+        "chat_record", "confirm_note", "upgrade_reason", "upgrade_reply",
+        "raw_report", "status", "satisfaction", "evaluation", "is_demo"
+    ]
+    for col in required_cols:
+        if col not in existing_cols:
+            cursor.execute(f"ALTER TABLE work_orders ADD COLUMN {col} TEXT")
     conn.commit()
     # 首次启动自动加载演示数据
     count = cursor.execute("SELECT COUNT(*) FROM work_orders").fetchone()[0]
@@ -78,7 +90,7 @@ def generate_work_order_id():
     return new_id
 
 def insert_order(order_data):
-    """插入新工单"""
+    """插入新工单，全占位符写法，避免参数数量不匹配"""
     conn = get_conn()
     conn.execute('''
     INSERT INTO work_orders (
@@ -86,7 +98,7 @@ def insert_order(order_data):
         final_urgency, post_upgrade, appointment_date, appointment_slot,
         appointment_note, worker_name, worker_phone, chat_record, confirm_note,
         upgrade_reason, upgrade_reply, raw_report, status, satisfaction, evaluation, is_demo
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, 0)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ''', (
         order_data["work_order_id"],
         order_data["create_time"],
@@ -106,7 +118,10 @@ def insert_order(order_data):
         order_data["upgrade_reason"] or "",
         order_data["upgrade_reply"] or "",
         order_data["raw_report"],
-        order_data["status"]
+        order_data["status"],
+        None,
+        None,
+        0
     ))
     conn.commit()
     conn.close()
